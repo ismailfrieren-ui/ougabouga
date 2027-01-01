@@ -1,0 +1,31 @@
+name: APK TV
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nartya-android-v1.12.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - run: unzip -q nartya-tv-github.zip
+        working-directory: .
+      - run: cargo install cargo-ndk --locked
+      - run: cp .env.example .env && npm ci && npm run build && npx cap sync android
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug -PnartyaCore=true
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk nartya-tv.apk
+      - run: gh release create "tv-${{ github.run_number }}" nartya-tv.apk --title "Nartya TV" --notes "APK Android TV" --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
